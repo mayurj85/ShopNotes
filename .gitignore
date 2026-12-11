@@ -1,0 +1,21 @@
+# Gradle and Android Studio
+.gradle/
+build/
+.idea/
+*.iml
+.cxx/
+.externalNativeBuild/
+captures/
+
+# Has your SDK path (C:\Users\...). Each PC makes its own.
+local.properties
+
+# Build outputs and signing keys: never commit these
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# OS clutter
+.DS_Store
+Thumbs.db

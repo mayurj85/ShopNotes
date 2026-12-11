@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files the app can hand to other apps: the export it just made, and its saved shop photos (for viewing and sharing). -->
+<paths>
+    <cache-path name="backups" path="backups/" />
+    <files-path name="photos" path="photos/" />
+</paths>
