@@ -1,0 +1,73 @@
+# Builds the ShopNotes APK and posts it on a GitHub Release called "shopnotes-test",
+# so you can download and install it from your phone.
+#
+# Manual only: Actions tab -> "ShopNotes Android build" -> Run workflow -> pick Test or main.
+# GitHub only shows that button once this file is on main; the file must also be on Test
+# for Test to be a choice.
+
+name: ShopNotes Android build
+
+on:
+  workflow_dispatch:
+
+# Starting a second build of the same branch cancels the first.
+concurrency:
+  group: shopnotes-android-${{ github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write # needed to create the release and upload the APK
+
+jobs:
+  build:
+    # Like a WHERE clause: any other branch is skipped.
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/Test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache Gradle downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: shopnotes-gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
+
+      # Android only installs an update signed with the same key as the app already on the
+      # phone. Each GitHub machine would make its own random key, so use the PC's instead.
+      - name: Restore the signing key
+        env:
+          KEYSTORE: ${{ secrets.SHOPNOTES_DEBUG_KEYSTORE }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::error::Add the SHOPNOTES_DEBUG_KEYSTORE secret first (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          mkdir -p ~/.android
+          echo "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
+
+      - name: Build the APK
+        run: ./gradlew assembleDebug --no-daemon --console=plain
+
+      # One APK per branch; each build replaces that branch's last one.
+      - name: Post it on the shopnotes-test release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk "shopnotes-$BRANCH.apk"
+          gh release view shopnotes-test >/dev/null 2>&1 || \
+            gh release create shopnotes-test --target "$BRANCH" --prerelease \
+              --title "ShopNotes test builds" \
+              --notes "Latest ShopNotes APKs from the Test and main branches. Download one on your phone and open it to install."
+          gh release upload shopnotes-test "shopnotes-$BRANCH.apk" --clobber
