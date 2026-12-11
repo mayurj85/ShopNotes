@@ -26,8 +26,10 @@ jobs:
     timeout-minutes: 30
 
     steps:
+      # This repo uses SHA-256 commit IDs, which actions/checkout@v4 can't fetch.
+      # A plain git clone detects the format by itself. The repo is public, so no login is needed.
       - name: Get the code
-        uses: actions/checkout@v4
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -63,6 +65,7 @@ jobs:
       - name: Post it on the shopnotes-test release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           BRANCH: ${{ github.ref_name }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk "shopnotes-$BRANCH.apk"
